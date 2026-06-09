@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Клиент на уровне | Битва гильдий</title>
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore-compat.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: linear-gradient(135deg, #0a0f1e 0%, #0c1325 100%);
+            font-family: 'Courier New', 'VT323', monospace;
+            color: #d4d4dc;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .game-container {
+            max-width: 1600px;
+            margin: 0 auto;
+            background: rgba(0, 0, 0, 0.65);
+            border: 3px ridge #b8860b;
+            box-shadow: 0 0 20px rgba(0,0,0,0.8);
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        .top-panel {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #000000aa;
+            border-bottom: 2px solid #ffcc44;
+            padding: 10px 20px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .score-board {
+            display: flex;
+            gap: 30px;
+        }
+
+        .team-score {
+            background: #1e1a2f;
+            padding: 8px 18px;
+            border-radius: 30px;
+            border: 1px solid #ffcc44;
+            font-weight: bold;
+            font-size: 1.3rem;
+        }
+
+        .team-score span {
+            color: #ffcc44;
+        }
+
+        .method-badge {
+            background: #2a2438;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            display: inline-block;
+            margin: 0 5px;
+            border-left: 3px solid #ffaa33;
+        }
+
+        .main-grid {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .game-map {
+            flex: 2;
+            min-width: 280px;
+            background: #03060e;
+            border: 2px inset #5a3e1b;
+            padding: 15px;
+            border-radius: 12px;
+        }
+
+        .map-title {
+            text-align: center;
+            font-size: 1.4rem;
+            letter-spacing: 3px;
+            color: #ffcc66;
+            margin-bottom: 15px;
+        }
+
+        .case-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+
+        .case-node {
+            background: #11161f;
+            border: 1px solid #3a4a6e;
+            text-align: center;
+            padding: 8px 4px;
+            font-size: 0.7rem;
+            font-weight: bold;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: #8ba5c9;
+        }
+
+        .case-node.active {
+            background: #4a7023;
+            border-color: #ffcc44;
+            color: white;
+            box-shadow: 0 0 8px #aaff66;
+        }
+
+        .case-node.completed {
+            background: #2c4c1e;
+            text-decoration: line-through;
+            opacity: 0.6;
+        }
+
+        .current-case-card {
+            background: #000000aa;
+            padding: 15px;
+            border-radius: 16px;
+            margin-top: 15px;
+            border-left: 8px solid #ffaa33;
+        }
+
+        .teams-area {
+            flex: 3;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            min-width: 320px;
+        }
+
+        .team-card {
+            background: #0b0f1c;
+            border-radius: 20px;
+            padding: 15px;
+            border: 1px solid #3c3250;
+        }
+
+        .team1 { border-top: 4px solid #3b82f6; }
+        .team2 { border-top: 4px solid #ef4444; }
+
+        .team-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            flex-wrap: wrap;
+            margin-bottom: 12px;
+        }
+
+        .leader-badge {
+            background: #2a1e3c;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+        }
+
+        .leader-select {
+            margin: 10px 0;
+            padding: 6px;
+            background: #1e1a2a;
+            border: 1px solid #ffaa33;
+            color: white;
+            border-radius: 20px;
+            font-family: monospace;
+        }
+
+        .vote-options {
+            display: flex;
+            gap: 12px;
+            margin: 12px 0;
+            flex-wrap: wrap;
+        }
+
+        .vote-btn {
+            background: #23212e;
+            border: 1px solid #6a5a8a;
+            padding: 8px 16px;
+            border-radius: 40px;
+            font-family: monospace;
+            font-weight: bold;
+            cursor: pointer;
+            color: #d4d4dc;
+        }
+
+        .vote-btn.selected {
+            background: #ffaa33;
+            color: #0a0a1a;
+            border-color: gold;
+        }
+
+        .transmit-btn {
+            background: #3a6b2b;
+            border: none;
+            padding: 10px;
+            width: 100%;
+            font-weight: bold;
+            font-size: 1rem;
+            margin-top: 10px;
+            border-radius: 40px;
+            cursor: pointer;
+            color: white;
+        }
+
+        .transmit-btn:disabled {
+            background: #3a3a4a;
+            cursor: not-allowed;
+        }
+
+        .chat-area {
+            flex: 1.5;
+            min-width: 260px;
+            background: #010101aa;
+            border: 1px solid #5e4b2c;
+            border-radius: 16px;
+            display: flex;
+            flex-direction: column;
+            height: 500px;
+        }
+
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 12px;
+            font-size: 0.8rem;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .chat-message {
+            background: #1a1a2a;
+            padding: 6px 10px;
+            border-radius: 12px;
+            border-left: 3px solid #ffaa33;
+        }
+
+        .chat-message .author {
+            color: #ffaa66;
+            font-weight: bold;
+        }
+
+        .chat-input-area {
+            display: flex;
+            padding: 10px;
+            border-top: 1px solid #4a3a2a;
+        }
+
+        .chat-input-area input {
+            flex: 1;
+            background: #141824;
+            border: 1px solid #7a6a4a;
+            padding: 8px;
+            color: #eee;
+            font-family: monospace;
+            outline: none;
+        }
+
+        .chat-input-area button {
+            background: #4a372a;
+            border: none;
+            padding: 0 15px;
+            cursor: pointer;
+            color: white;
+        }
+
+        .method-panel {
+            margin-top: 12px;
+            padding: 8px;
+            background: #00000077;
+            border-radius: 16px;
+            font-size: 0.7rem;
+        }
+
+        @media (max-width: 1000px) {
+            .case-grid { grid-template-columns: repeat(3, 1fr); }
+        }
+    </style>
+</head>
+<body>
+<div class="game-container">
+    <div class="top-panel">
+        <div style="font-size: 1.8rem;">⚔️ КЛИЕНТ НА УРОВНЕ ⚔️</div>
+        <div class="score-board">
+            <div class="team-score">🔥 СТРАЖИ: <span id="score1">0</span></div>
+            <div class="team-score">⚡ ХРАНИТЕЛИ: <span id="score2">0</span></div>
+        </div>
+        <div>
+            <span class="method-badge">📜 ПАРТНЁРСКАЯ РОЛЬ</span>
+            <span class="method-badge">⛓️ ЦЕПОЧКА ПОСЛЕДСТВИЙ</span>
+            <span class="method-badge">🤝 ПЕРЕДАЧА БЕЗ ПОТЕРЬ</span>
+        </div>
+    </div>
+
+    <div class="main-grid">
+        <div class="game-map">
+            <div class="map-title">🗺️ КАРТА БИТВЫ</div>
+            <div class="case-grid" id="caseGrid"></div>
+            <div class="current-case-card" id="caseDisplay">
+                <div style="font-size: 1.2rem;">📜 ТЕКУЩИЙ КЕЙС</div>
+                <div id="caseQuestion">Нажмите на кейс на карте, чтобы начать</div>
+                <div id="caseMethod" style="margin-top: 8px; font-style: italic;"></div>
+            </div>
+        </div>
+
+        <div class="teams-area">
+            <div class="team-card team1" id="team1Card">
+                <div class="team-header">
+                    <span style="font-size: 1.3rem;">🛡️ СТРАЖИ СЕРВИСА</span>
+                    <span class="leader-badge" id="leader1Display">👑 Лидер: не выбран</span>
+                </div>
+                <select id="leader1Select" class="leader-select">
+                    <option value="">-- выбрать лидера --</option>
+                    <option value="Маркетолог">Маркетолог</option>
+                    <option value="Продажник">Продажник</option>
+                    <option value="Сервис">Сервис</option>
+                    <option value="HR">HR</option>
+                </select>
+                <div id="team1VoteArea">
+                    <div class="vote-options" id="team1Options"></div>
+                    <button class="transmit-btn" id="transmit1" disabled>📢 ТРАНСЛИРОВАТЬ РЕШЕНИЕ</button>
+                </div>
+            </div>
+
+            <div class="team-card team2" id="team2Card">
+                <div class="team-header">
+                    <span style="font-size: 1.3rem;">⚡ ХРАНИТЕЛИ ПРОДАЖ</span>
+                    <span class="leader-badge" id="leader2Display">👑 Лидер: не выбран</span>
+                </div>
+                <select id="leader2Select" class="leader-select">
+                    <option value="">-- выбрать лидера --</option>
+                    <option value="Маркетолог">Маркетолог</option>
+                    <option value="Продажник">Продажник</option>
+                    <option value="Сервис">Сервис</option>
+                    <option value="HR">HR</option>
+                </select>
+                <div id="team2VoteArea">
+                    <div class="vote-options" id="team2Options"></div>
+                    <button class="transmit-btn" id="transmit2" disabled>📢 ТРАНСЛИРОВАТЬ РЕШЕНИЕ</button>
+                </div>
+            </div>
+            <div class="method-panel">
+                💡 <strong>МЕТОДИКИ В БОЮ:</strong> Партнёрская роль | Цепочка последствий | Передача без потерь<br>
+                🎙️ <strong>Правила:</strong> Лидер только транслирует решение. Участники обсуждают и голосуют.<br>
+                💬 <strong>Общий чат</strong> — для всех участников.
+            </div>
+        </div>
+
+        <div class="chat-area">
+            <div style="background:#1f1a2a; padding: 8px; text-align:center;">💬 ОБЩИЙ ЧАТ ГИЛЬДИЙ</div>
+            <div class="chat-messages" id="chatMessages"></div>
+            <div class="chat-input-area">
+                <input type="text" id="chatInput" placeholder="Напишите всем..." maxlength="200">
+                <button id="sendChatBtn">➡️</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ==================== FIREBASE КОНФИГ ====================
+    const firebaseConfig = {
+        apiKey: "AIzaSyDBAds8WKsAsJfvazAiDYALRdJ4LxWMezE",
+        authDomain: "obuchenie-b2d95.firebaseapp.com",
+        projectId: "obuchenie-b2d95",
+        storageBucket: "obuchenie-b2d95.firebasestorage.app",
+        messagingSenderId: "520893056843",
+        appId: "1:520893056843:web:05c3e68ad03c2efd07cace",
+        measurementId: "G-L1R9M05GNB"
+    };
+    
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+    
+    // ID сессии
+    const sessionId = "game_session_2025_03_27";
+    
+    // Имя пользователя (спросим при входе)
+    let currentUser = localStorage.getItem('gameUserName');
+    if (!currentUser) {
+        currentUser = prompt("Введите ваше имя (как вас будут видеть в чате):", "Участник");
+        if (!currentUser) currentUser = "Гость";
+        localStorage.setItem('gameUserName', currentUser);
+    }
+    
+    // ==================== ДАННЫЕ КЕЙСОВ ====================
+    const cases = [
+        { id: 1, q: "Клиент говорит: «У вас дорого». Что скажет гильдия, где все отделы работают как ПАРТНЁРЫ?", options: ["А) «У конкурентов дешевле, но сервис хуже»", "Б) «Давайте посмотрим, что именно вам нужно, возможно, есть оптимальный вариант»", "В) «Наша техника служит дольше, поэтому выгоднее»"], correct: "Б", method: "📜 Партнёрская роль" },
+        { id: 2, q: "Продавец пообещал «доставку завтра». Сервис не успевает. Что происходит через год?", options: ["А) Клиент забудет", "Б) Клиент расскажет друзьям о быстрой доставке", "В) Клиент не вернётся и расскажет 5 знакомым"], correct: "В", method: "⛓️ Цепочка последствий" },
+        { id: 3, q: "HR нанял продавца. Сервис не обучал его технике. Через месяц клиент жалуется. Где разрыв?", options: ["А) В отделе продаж", "Б) Между HR и сервисом", "В) В мотивации"], correct: "Б", method: "🤝 Передача без потерь" },
+        { id: 4, q: "Маркетинг запустил акцию «Бесплатная настройка». Сервис узнал из отзыва. Кто нарушил партнёрство?", options: ["А) Сервис", "Б) Маркетинг", "В) Продажи"], correct: "Б", method: "📜 Партнёрская роль" },
+        { id: 5, q: "Продавец сказал: «Эта колонка работает без перебоев». Через месяц зависла. Что думает клиент?", options: ["А) «Мне просто не повезло»", "Б) «Меня обманули»", "В) «Я сам сломал»"], correct: "Б", method: "⛓️ Цепочка последствий" },
+        { id: 6, q: "Клиент звонит в сервис. Сервис: «Это к продажам». Что потеряно?", options: ["А) Время клиента", "Б) Информация о проблеме", "В) И то, и другое"], correct: "В", method: "🤝 Передача без потерь" },
+        { id: 7, q: "Клиент: «Я подумаю». Что говорит ПАРТНЁР?", options: ["А) «Хорошо, жду»", "Б) «Что именно вас смущает? Давайте вместе»", "В) «Акция заканчивается завтра»"], correct: "Б", method: "📜 Партнёрская роль" },
+        { id: 8, q: "Продавец сэкономил 5 минут, не спросив, где будет стоять техника. Через полгода возврат. Причина?", options: ["А) Плохая техника", "Б) Сэкономленные 5 минут", "В) Жадность клиента"], correct: "Б", method: "⛓️ Цепочка последствий" },
+        { id: 9, q: "Сервис узнал о частой поломке модели. Кому передать информацию?", options: ["А) Только руководству", "Б) Маркетингу и продажам", "В) Никому"], correct: "Б", method: "🤝 Передача без потерь" },
+        { id: 10, q: "Клиент пишет негативный отзыв. Что делает ПАРТНЁР?", options: ["А) Удаляет отзыв", "Б) Игнорирует", "В) Публично отвечает и решает проблему"], correct: "В", method: "📜 Партнёрская роль" },
+        { id: 11, q: "Клиент купил дорогой телефон. Через год меняет. Куда пойдёт, если продавец сказал «это лучший»?", options: ["А) К нам", "Б) К конкуренту", "В) Не помнит"], correct: "Б", method: "⛓️ Цепочка последствий" },
+        { id: 12, q: "HR проводит собеседование. Какую информацию от других отделов он должен получить?", options: ["А) План продаж", "Б) Типичные ошибки клиентов и поломки", "В) Зарплату конкурентов"], correct: "Б", method: "🤝 Передача без потерь" },
+        { id: 13, q: "Клиент просит скидку. Что говорит ПАРТНЁР?", options: ["А) «Нет, цена фиксированная»", "Б) «Давайте посмотрим, что могу. Какая сумма комфортна?»", "В) «Скидки только по акции»"], correct: "Б", method: "📜 Партнёрская роль" },
+        { id: 14, q: "Продавец не передал в сервис, что клиент использует технику в сложных условиях. Что будет?", options: ["А) Ничего", "Б) Клиент недоволен, техника ломается быстрее", "В) Сервис сам догадается"], correct: "Б", method: "⛓️ Цепочка последствий" },
+        { id: 15, q: "Маркетинг запустил рекламу. Продажи не знают. Сервис не готов. Что нарушено?", options: ["А) Бюджет", "Б) Передача информации между отделами", "В) Дизайн рекламы"], correct: "Б", method: "🤝 Передача без потерь" }
+    ];
+    
+    // ==================== СОСТОЯНИЕ ИГРЫ ====================
+    let currentCaseId = 1;
+    let completedCases = [];
+    let team1Score = 0;
+    let team2Score = 0;
+    let team1Leader = "";
+    let team2Leader = "";
+    let team1Vote = null;
+    let team2Vote = null;
+    
+    // ==================== ИНИЦИАЛИЗАЦИЯ ====================
+    function renderCaseGrid() {
+        const grid = document.getElementById('caseGrid');
+        grid.innerHTML = '';
+        cases.forEach(c => {
+            const node = document.createElement('div');
+            node.className = 'case-node';
+            if (c.id === currentCaseId) node.classList.add('active');
+            if (completedCases.includes(c.id)) node.classList.add('completed');
+            node.textContent = `Кейс ${c.id}`;
+            node.onclick = () => selectCase(c.id);
+            grid.appendChild(node);
+        });
+    }
+    
+    function selectCase(id) {
+        if (completedCases.includes(id)) return;
+        currentCaseId = id;
+        renderCaseGrid();
+        const caseData = cases.find(c => c.id === id);
+        document.getElementById('caseQuestion').innerHTML = `<strong>Кейс ${id}</strong><br>${caseData.q}`;
+        document.getElementById('caseMethod').innerHTML = `🎯 Методика: ${caseData.method}`;
+        
+        // Обновляем варианты для голосования
+        updateVoteOptions(1, caseData.options);
+        updateVoteOptions(2, caseData.options);
+    }
+    
+    function updateVoteOptions(team, options) {
+        const container = document.getElementById(`team${team}Options`);
+        if (!container) return;
+        container.innerHTML = '';
+        options.forEach((opt, idx) => {
+            const btn = document.createElement('div');
+            btn.className = 'vote-btn';
+            btn.textContent = opt;
+            btn.onclick = () => setVote(team, opt);
+            container.appendChild(btn);
+        });
+    }
+    
+    function setVote(team, option) {
+        if (team === 1) team1Vote = option;
+        else team2Vote = option;
+        
+        // Визуальное выделение
+        const btns = document.querySelectorAll(`#team${team}Options .vote-btn`);
+        btns.forEach(btn => {
+            if (btn.textContent === option) btn.classList.add('selected');
+            else btn.classList.remove('selected');
+        });
+        
+        // Включаем кнопку трансляции для лидера
+        const transmitBtn = document.getElementById(`transmit${team}`);
+        const leader = team === 1 ? team1Leader : team2Leader;
+        const currentUserIsLeader = (currentUser === leader);
+        if (currentUserIsLeader && team1Vote && team === 1) transmitBtn.disabled = false;
+        if (currentUserIsLeader && team2Vote && team === 2) transmitBtn.disabled = false;
+    }
+    
+    async function transmitAnswer(team) {
+        const vote = team === 1 ? team1Vote : team2Vote;
+        if (!vote) return;
+        
+        const caseData = cases.find(c => c.id === currentCaseId);
+        const isCorrect = vote.startsWith(caseData.correct);
+        
+        if (isCorrect) {
+            if (team === 1) team1Score += 10;
+            else team2Score += 10;
+            updateScores();
+            addChatMessage("Система", `✅ Команда ${team === 1 ? 'Стражи' : 'Хранители'} правильно ответила на кейс ${currentCaseId}! +10 очков`, true);
+            
+            if (!completedCases.includes(currentCaseId)) {
+                completedCases.push(currentCaseId);
+                renderCaseGrid();
+            }
+            
+            // Переход к следующему невыполненному кейсу
+            const nextCase = cases.find(c => !completedCases.includes(c.id));
+            if (nextCase) selectCase(nextCase.id);
+            else addChatMessage("Система", "🏆 ПОБЕДА! Все кейсы пройдены!", true);
+        } else {
+            addChatMessage("Система", `❌ Команда ${team === 1 ? 'Стражи' : 'Хранители'} ошиблась. Правильный ответ: ${caseData.correct}`, true);
+        }
+        
+        // Сбрасываем голоса команды
+        if (team === 1) team1Vote = null;
+        else team2Vote = null;
+        
+        const transmitBtn = document.getElementById(`transmit${team}`);
+        transmitBtn.disabled = true;
+        
+        // Снимаем выделение кнопок
+        const btns = document.querySelectorAll(`#team${team}Options .vote-btn`);
+        btns.forEach(btn => btn.classList.remove('selected'));
+        
+        // Сохраняем в Firebase
+        await saveGameState();
+    }
+    
+    function updateScores() {
+        document.getElementById('score1').textContent = team1Score;
+        document.getElementById('score2').textContent = team2Score;
+    }
+    
+    // ==================== ЧАТ ====================
+    function addChatMessage(author, text, isSystem = false) {
+        const container = document.getElementById('chatMessages');
+        const msgDiv = document.createElement('div');
+        msgDiv.className = 'chat-message';
+        if (isSystem) msgDiv.style.background = "#2a2a1a";
+        msgDiv.innerHTML = `<span class="author">${author}:</span> ${text}`;
+        container.appendChild(msgDiv);
+        container.scrollTop = container.scrollHeight;
+        
+        // Сохраняем в Firebase
+        if (!isSystem) {
+            db.collection(`game_sessions/${sessionId}/chat`).add({
+                author: author,
+                text: text,
+                timestamp: firebase.firestore.FieldValue.serverTimestamp()
+            });
+        }
+    }
+    
+    async function loadChat() {
+        const snapshot = await db.collection(`game_sessions/${sessionId}/chat`)
+            .orderBy("timestamp")
+            .limit(100)
+            .get();
+        
+        const container = document.getElementById('chatMessages');
+        container.innerHTML = '';
+        snapshot.forEach(doc => {
+            const data = doc.data();
+            const msgDiv = document.createElement('div');
+            msgDiv.className = 'chat-message';
+            msgDiv.innerHTML = `<span class="author">${data.author}:</span> ${data.text}`;
+            container.appendChild(msgDiv);
+        });
+        container.scrollTop = container.scrollHeight;
+    }
+    
+    // ==================== FIREBASE СОХРАНЕНИЕ ====================
+    async function saveGameState() {
+        const state = {
+            currentCaseId,
+            completedCases,
+            team1Score,
+            team2Score,
+            team1Leader,
+            team2Leader,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        };
+        await db.collection(`game_sessions/${sessionId}/state`).doc("current").set(state, { merge: true });
+    }
+    
+    async function loadGameState() {
+        const doc = await db.collection(`game_sessions/${sessionId}/state`).doc("current").get();
+        if (doc.exists) {
+            const data = doc.data();
+            currentCaseId = data.currentCaseId || 1;
+            completedCases = data.completedCases || [];
+            team1Score = data.team1Score || 0;
+            team2Score = data.team2Score || 0;
+            team1Leader = data.team1Leader || "";
+            team2Leader = data.team2Leader || "";
+            updateScores();
+            renderCaseGrid();
+            if (team1Leader) document.getElementById('leader1Display').textContent = `👑 Лидер: ${team1Leader}`;
+            if (team2Leader) document.getElementById('leader2Display').textContent = `👑 Лидер: ${team2Leader}`;
+            const caseData = cases.find(c => c.id === currentCaseId);
+            if (caseData) {
+                document.getElementById('caseQuestion').innerHTML = `<strong>Кейс ${currentCaseId}</strong><br>${caseData.q}`;
+                document.getElementById('caseMethod').innerHTML = `🎯 Методика: ${caseData.method}`;
+                updateVoteOptions(1, caseData.options);
+                updateVoteOptions(2, caseData.options);
+            }
+        }
+    }
+    
+    // ==================== ЛИДЕРЫ ====================
+    document.getElementById('leader1Select').onchange = (e) => {
+        team1Leader = e.target.value;
+        document.getElementById('leader1Display').textContent = `👑 Лидер: ${team1Leader}`;
+        if (team1Leader === currentUser) {
+            document.getElementById('transmit1').disabled = !team1Vote;
+        } else {
+            document.getElementById('transmit1').disabled = true;
+        }
+        saveGameState();
+    };
+    
+    document.getElementById('leader2Select').onchange = (e) => {
+        team2Leader = e.target.value;
+        document.getElementById('leader2Display').textContent = `👑 Лидер: ${team2Leader}`;
+        if (team2Leader === currentUser) {
+            document.getElementById('transmit2').disabled = !team2Vote;
+        } else {
+            document.getElementById('transmit2').disabled = true;
+        }
+        saveGameState();
+    };
+    
+    document.getElementById('transmit1').onclick = () => transmitAnswer(1);
+    document.getElementById('transmit2').onclick = () => transmitAnswer(2);
+    
+    document.getElementById('sendChatBtn').onclick = () => {
+        const input = document.getElementById('chatInput');
+        const text = input.value.trim();
+        if (text) {
+            addChatMessage(currentUser, text);
+            input.value = '';
+        }
+    };
+    document.getElementById('chatInput').onkeypress = (e) => {
+        if (e.key === 'Enter') document.getElementById('sendChatBtn').click();
+    };
+    
+    // ==================== ЗАПУСК ====================
+    async function init() {
+        await loadGameState();
+        await loadChat();
+        renderCaseGrid();
+        if (cases.find(c => c.id === currentCaseId)) {
+            const caseData = cases.find(c => c.id === currentCaseId);
+            document.getElementById('caseQuestion').innerHTML = `<strong>Кейс ${currentCaseId}</strong><br>${caseData.q}`;
+            document.getElementById('caseMethod').innerHTML = `🎯 Методика: ${caseData.method}`;
+            updateVoteOptions(1, caseData.options);
+            updateVoteOptions(2, caseData.options);
+        }
+        addChatMessage("Система", `🎮 ${currentUser} присоединился к игре!`, true);
+    }
+    
+    init();
+</script>
+</body>
+</html>
